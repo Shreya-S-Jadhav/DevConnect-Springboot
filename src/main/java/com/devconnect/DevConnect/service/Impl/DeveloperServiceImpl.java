@@ -2,71 +2,57 @@ package com.devconnect.DevConnect.service.Impl;
 
 import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
+import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
 import com.devconnect.DevConnect.model.Developer;
 import com.devconnect.DevConnect.repository.DeveloperRepository;
 import com.devconnect.DevConnect.service.DeveloperService;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 @Service
 public class DeveloperServiceImpl implements DeveloperService {
 
     private final DeveloperRepository developerRepository;
 
-    DeveloperServiceImpl(DeveloperRepository developerRepository) {
+    public DeveloperServiceImpl(DeveloperRepository developerRepository) {
         this.developerRepository = developerRepository;
     }
 
-
     @Override
-    @Transactional
-    public List<Developer> getAllDevelopers() {
-        List<Developer> allDevelopers = developerRepository.findAll();
-
-        for(Developer developer : allDevelopers) {
-            System.out.println(developer.getSkills());
-        }
-
-        return allDevelopers;
-
+    @Transactional(readOnly = true)
+    public List<DeveloperResponseDTO> getAllDevelopers() {
+        return developerRepository.findAll()
+                .stream()
+                .map(DeveloperResponseDTO::from)
+                .collect(Collectors.toList());
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public DeveloperResponseDTO getDeveloperByID(Long developerId) {
-        try {
-            Developer developer = developerRepository.getReferenceById(developerId);
-
-            System.out.println(developer.getSkills().size());
-
-            return DeveloperResponseDTO.from(developer);
-        } catch (EntityNotFoundException e) {
-            e.printStackTrace();
-
-            return null;
-        }
+        return developerRepository.findById(developerId)
+                .map(DeveloperResponseDTO::from)
+                .orElse(null);
     }
 
     @Override
-    public List<Developer> getDevelopersBySkill(String skill) {
-        List<Developer> developersWithSkill = developerRepository.findDevelopersBySkill(skill);
-
-        return developersWithSkill;
+    @Transactional(readOnly = true)
+    public List<DeveloperResponseDTO> getDevelopersBySkill(String skill) {
+        return developerRepository.findDevelopersBySkill(skill)
+                .stream()
+                .map(DeveloperResponseDTO::from)
+                .collect(Collectors.toList());
     }
 
     @Override
+    @Transactional
     public DeveloperResponseDTO addDeveloper(CreateDeveloperRequestDTO requestDTO) {
-        //Duplicate Check
-        if(developerRepository.findByEmailOrPhoneNumber(requestDTO.getEmail(),
-                requestDTO.getPhoneNumber()).isPresent() ) {
+        if (developerRepository.findByEmailOrPhoneNumber(requestDTO.getEmail(), requestDTO.getPhoneNumber()).isPresent()) {
             return null;
         }
 
@@ -76,21 +62,70 @@ public class DeveloperServiceImpl implements DeveloperService {
         newDeveloper.setPhoneNumber(requestDTO.getPhoneNumber());
         newDeveloper.setBio(requestDTO.getBio());
         newDeveloper.setYearsOfExperience(requestDTO.getYearsOfExperience());
-
+        newDeveloper.setGithubInURL(requestDTO.getGitHubUrl());
+        newDeveloper.setLinkedInURL(requestDTO.getLinkedInUrl());
 
         Developer savedDeveloper = developerRepository.save(newDeveloper);
-
         return DeveloperResponseDTO.from(savedDeveloper);
-
     }
 
     @Override
-    public Developer replaceDeveloper(Long developerId, Developer newDeveloper) {
-        return null;
+    @Transactional
+    public DeveloperResponseDTO replaceDeveloper(Long developerId, UpdateDeveloperRequestDTO requestDTO) {
+        Optional<Developer> existingOpt = developerRepository.findById(developerId);
+        if (existingOpt.isEmpty()) {
+            return null;
+        }
+
+        Developer existing = existingOpt.get();
+        existing.setName(requestDTO.getName());
+        existing.setEmail(requestDTO.getEmail());
+        existing.setPhoneNumber(requestDTO.getPhoneNumber());
+        existing.setBio(requestDTO.getBio());
+        existing.setCity(requestDTO.getCity());
+        existing.setYearsOfExperience(requestDTO.getYearsOfExperience());
+        existing.setGithubInURL(requestDTO.getGitHubUrl());
+        existing.setLinkedInURL(requestDTO.getLinkedInUrl());
+
+        Developer saved = developerRepository.save(existing);
+        return DeveloperResponseDTO.from(saved);
     }
 
     @Override
-    public Developer updateDeveloper(Long developerId, Map<String, Object> updatedValues) {
-        return null;
+    @Transactional
+    public DeveloperResponseDTO updateDeveloper(Long developerId, PatchDeveloperRequestDTO requestDTO) {
+        Optional<Developer> existingOpt = developerRepository.findById(developerId);
+        if (existingOpt.isEmpty()) {
+            return null;
+        }
+
+        Developer existing = existingOpt.get();
+        if (requestDTO.getName() != null) {
+            existing.setName(requestDTO.getName());
+        }
+        if (requestDTO.getEmail() != null) {
+            existing.setEmail(requestDTO.getEmail());
+        }
+        if (requestDTO.getPhoneNumber() != null) {
+            existing.setPhoneNumber(requestDTO.getPhoneNumber());
+        }
+        if (requestDTO.getBio() != null) {
+            existing.setBio(requestDTO.getBio());
+        }
+        if (requestDTO.getCity() != null) {
+            existing.setCity(requestDTO.getCity());
+        }
+        if (requestDTO.getYearsOfExperience() != null) {
+            existing.setYearsOfExperience(requestDTO.getYearsOfExperience());
+        }
+        if (requestDTO.getGitHubUrl() != null) {
+            existing.setGithubInURL(requestDTO.getGitHubUrl());
+        }
+        if (requestDTO.getLinkedInUrl() != null) {
+            existing.setLinkedInURL(requestDTO.getLinkedInUrl());
+        }
+
+        Developer saved = developerRepository.save(existing);
+        return DeveloperResponseDTO.from(saved);
     }
 }
